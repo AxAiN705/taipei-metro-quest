@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>雙北捷運自由打卡｜Metro Quest</title>
+<style>
+:root{--bg:#0b1524;--panel:#14243a;--panel2:#1b304a;--ink:#edf6ff;--muted:#a8bdd2;--cyan:#8ee7f4;--line:#2a4662;--gold:#ffd779}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#1c3b56 0,transparent 38%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif}
+header{padding:24px 18px 18px;max-width:1000px;margin:auto}h1{font-size:clamp(25px,5vw,38px);margin:0 0 5px}header p{color:var(--muted);margin:0}
+main{max-width:1000px;margin:auto;padding:0 14px 40px;display:grid;gap:14px}.card{background:linear-gradient(145deg,var(--panel),#101e31);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 12px 30px #0003}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.spread{justify-content:space-between}.stat{background:#0b192a;border:1px solid var(--line);border-radius:13px;padding:10px 13px;min-width:105px;flex:1}.stat b{display:block;font-size:23px;color:var(--cyan)}.muted{color:var(--muted);font-size:13px}
+button,select{font:inherit;border:1px solid #3b5b78;border-radius:12px;padding:11px 14px;background:#203b57;color:var(--ink)}button{cursor:pointer;font-weight:650}button.primary{background:var(--cyan);color:#09202c;border:0}button:disabled{opacity:.5;cursor:not-allowed}select{min-width:0;max-width:100%}
+#status{padding:12px;border-radius:12px;background:#0b192a;color:var(--muted);margin-top:10px}.stationlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:12px}.station{background:#12263b;text-align:left;padding:10px;border:1px solid var(--line);font-size:14px}.station.done{border-color:#4fc5a0;background:#12372f}.station small{display:block;color:var(--muted);font-weight:400}.pill{display:inline-block;border-radius:99px;background:#29445e;padding:3px 9px;font-size:12px;color:#d8edff}
+#mission{font-size:19px;margin:8px 0}.mapfake{height:180px;border-radius:14px;background:linear-gradient(135deg,#142d43,#0b192a);display:grid;place-items:center;text-align:center;border:1px dashed #41617c;color:var(--muted);padding:16px}
+footer{max-width:1000px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font-size:12px}
+@media(min-width:760px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+</style></head>
+<body>
+<header><div class="pill">TAIPEI + NEW TAIPEI METRO</div><h1>🚇 雙北捷運自由打卡</h1><p>Metro Quest · 自由探索 × 隨機任務 × GPS 到站認證</p></header>
+<main>
+<section class="card wide">
+ <div class="row spread"><h2 style="margin:0">你的旅程</h2><span class="pill" id="gpsbadge">GPS 尚未啟動</span></div>
+ <div class="row" style="margin-top:13px"><div class="stat"><span class="muted">總積分</span><b id="points">0</b></div><div class="stat"><span class="muted">已打卡</span><b id="checked">0</b></div><div class="stat"><span class="muted">探索率</span><b id="percent">0%</b></div></div>
+ <div class="row" style="margin-top:13px"><button class="primary" id="locate">📍 啟動 GPS 定位</button><button id="missionBtn">🎲 抽取隨機任務</button><button id="manualBtn">手動選站</button></div>
+ <div id="status">按下「啟動 GPS 定位」允許瀏覽器取得位置。GPS 只在此頁開啟期間使用，不會上傳位置。</div>
+</section>
+<section class="card">
+ <h2 style="margin:0">🎯 今日隨機任務</h2><div id="mission">尚未抽取任務，來挑戰看看吧！</div><div class="muted" id="missionHint">完成任務可獲得額外積分。</div>
+</section>
+<section class="card">
+ <h2 style="margin:0 0 10px">🗺️ 探索區域</h2>
+ <div class="mapfake">地圖探索面板<br><span class="muted">下方選擇路線與車站；GPS 會依距離判定是否抵達。</span></div>
+ <div class="row" style="margin-top:12px"><select id="line"></select><select id="stationSelect"></select></div>
+ <button class="primary" id="checkin" style="margin-top:10px;width:100%">📍 對目前選擇車站進行 GPS 打卡</button>
+ <div class="muted" style="margin-top:8px">需在車站座標約 250 公尺內才能 GPS 打卡。室內、地下站可能有定位誤差。</div>
+</section>
+<section class="card">
+ <div class="row spread"><h2 style="margin:0">🏁 車站收集冊</h2><span class="muted" id="countLabel"></span></div>
+ <div class="row" style="margin-top:8px"><select id="filter"><option value="all">全部路線</option></select></div>
+ <div class="stationlist" id="stations"></div>
+</section>
+</main>
+<footer>提醒：GPS 需要 HTTPS 或 localhost，並需允許定位權限。請勿在月台、車道或行走中操作手機；打卡請以安全為優先。此版本為可擴充原型，站點清單與座標可持續補齊。</footer>
+<script>
+const routes = {
+"文湖線":["動物園","木柵","萬芳社區","萬芳醫院","辛亥","麟光","六張犁","科技大樓","大安","忠孝復興","南京復興","中山國中","松山機場","大直","劍南路","西湖","港墘","文德","內湖","大湖公園","葫洲","東湖","南港軟體園區","南港展覽館"],
+"淡水信義線":["淡水","紅樹林","竹圍","關渡","忠義","復興崗","北投","新北投","奇岩","唭哩岸","石牌","明德","芝山","士林","劍潭","圓山","民權西路","雙連","中山","台北車站","台大醫院","中正紀念堂","東門","大安森林公園","大安","信義安和","台北101/世貿","象山"],
+"松山新店線":["新店","新店區公所","七張","小碧潭","大坪林","景美","萬隆","公館","台電大樓","古亭","中正紀念堂","小南門","西門","北門","中山","松江南京","南京復興","台北小巨蛋","南京三民","松山"],
+"中和新蘆線":["南勢角","景安","永安市場","頂溪","古亭","東門","忠孝新生","松江南京","行天宮","中山國小","民權西路","大橋頭","台北橋","菜寮","三重","先嗇宮","頭前庄","新莊","輔大","丹鳳","迴龍","三重國小","三和國中","徐匯中學","三民高中","蘆洲"],
+"板南線":["頂埔","永寧","土城","海山","亞東醫院","府中","板橋","新埔","江子翠","龍山寺","西門","台北車站","善導寺","忠孝新生","忠孝復興","忠孝敦化","國父紀念館","市政府","永春","後山埤","昆陽","南港","南港展覽館"],
+"環狀線":["大坪林","十四張","秀朗橋","景平","景安","中和","橋和","中原","板新","板橋","新埔民生","頭前庄","幸福","新北產業園區"],
+"淡海輕軌":["紅樹林","竿蓁林","淡金鄧公","淡江大學","淡金北新","新市一路","淡水行政中心","濱海義山","濱海沙崙","淡海新市鎮","崁頂","V01紅樹林","V02竿蓁林","V03淡金鄧公","V04淡江大學","V05淡金北新","V06新市一路","V07淡水行政中心","V08濱海義山","V09濱海沙崙","V10淡海新市鎮","V11崁頂"],
+"安坑輕軌":["雙城","玫瑰中國城","台北小城","耕莘安康院區","景文科大","安康","陽光運動公園","新和國小","十四張"],
+"新北捷運其他":["三鶯線（建設中）"]
+};
+const coords = {
+"台北車站":[25.0478,121.5170],"西門":[25.0421,121.5080],"忠孝復興":[25.0416,121.5436],"台北101/世貿":[25.0329,121.5615],"象山":[25.0328,121.5705],"淡水":[25.1678,121.4455],"動物園":[24.9982,121.5795],"萬芳醫院":[24.9994,121.5581],"景美":[24.9932,121.5412],"公館":[25.0148,121.5343],"板橋":[25.0136,121.4628],"府中":[25.0086,121.4590],"新店":[24.9587,121.5385],"南勢角":[24.9901,121.5090],"頂溪":[25.0137,121.5150],"紅樹林":[25.1547,121.4588],"新北產業園區":[25.0615,121.4598],"十四張":[24.9847,121.5278],"景安":[24.9931,121.5047],"三重":[25.0559,121.4846],"松山":[25.0497,121.5772],"南港展覽館":[25.0550,121.6175],"市政府":[25.0410,121.5650],"大安":[25.0330,121.5430],"中正紀念堂":[25.0327,121.5183],"中山":[25.0520,121.5200],"淡水行政中心":[25.182,121.445],"崁頂":[25.194,121.424],"安康":[24.962,121.504],"景文科大":[24.954,121.509]
+};
+let gps=null,points=0,done=new Set(),activeMission=null;
+const $=id=>document.getElementById(id);
+const all=Object.entries(routes).flatMap(([line,names])=>names.map(name=>({line,name})));
+function refresh(){ $('points').textContent=points;$('checked').textContent=done.size;$('percent').textContent=Math.round(done.size/all.length*100)+'%';$('countLabel').textContent=done.size+' / '+all.length+' 站';renderStations();}
+function renderStations(){let f=$('filter').value;$('stations').innerHTML=all.filter(s=>f==='all'||s.line===f).map(s=>`<button class="station ${done.has(s.line+'|'+s.name)?'done':''}" onclick="choose('${s.line.replaceAll("'","\\'")}','${s.name.replaceAll("'","\\'")}')">${done.has(s.line+'|'+s.name)?'✓ ':''}${s.name}<small>${s.line}</small></button>`).join('');}
+function choose(line,name){$('line').value=line;fillStations();$('stationSelect').value=name;}
+function fillStations(){let a=routes[$('line').value]||[];$('stationSelect').innerHTML=a.map(n=>`<option>${n}</option>`).join('');}
+Object.keys(routes).forEach(r=>{$('line').add(new Option(r,r));$('filter').add(new Option(r,r));});$('line').addEventListener('change',fillStations);fillStations();
+$('filter').addEventListener('change',renderStations);
+$('locate').onclick=()=>{if(!navigator.geolocation){$('status').textContent='此裝置或瀏覽器不支援 GPS。';return;}$('status').textContent='正在取得 GPS 位置…';navigator.geolocation.watchPosition(p=>{gps={lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy};$('gpsbadge').textContent='GPS 已啟動';$('gpsbadge').style.background='#174c43';$('status').textContent=`定位成功！精度約 ${Math.round(gps.accuracy)} 公尺。選擇車站後即可嘗試打卡。`;},e=>{$('status').textContent='定位失敗：'+e.message+'。請確認已允許定位，並使用 HTTPS。'},{enableHighAccuracy:true,maximumAge:10000,timeout:15000});};
+function dist(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180;let x=rad(c-a),y=rad(d-b);let h=Math.sin(x/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+$('checkin').onclick=()=>{let line=$('line').value,name=$('stationSelect').value,key=line+'|'+name;if(done.has(key)){ $('status').textContent='這個車站已經打卡過囉！';return;}if(!gps){$('status').textContent='請先啟動 GPS 定位。';return;}let c=coords[name];if(!c){$('status').textContent='此站的精確 GPS 座標尚未加入。你仍可在車站收集冊中查看，但暫時不能 GPS 認證此站。';return;}let d=dist(gps.lat,gps.lon,c[0],c[1]);if(d<=250){done.add(key);points+=100;$('status').textContent=`🎉 打卡成功！距離站點約 ${Math.round(d)} 公尺，獲得 100 分。`;if(activeMission&&activeMission.test(name)){points+=activeMission.bonus;$('status').textContent+=` 任務完成，再加 ${activeMission.bonus} 分！`;activeMission=null;$('missionHint').textContent='任務已完成，抽取下一個任務吧！';}}else{$('status').textContent=`距離「${name}」約 ${Math.round(d)} 公尺，尚未進入 250 公尺打卡範圍。`;}refresh();};
+$('missionBtn').onclick=()=>{let m=[()=>{let s=all[Math.floor(Math.random()*all.length)];return {text:`前往「${s.name}」站完成一次 GPS 打卡。`,hint:s.line, test:n=>n===s.name,bonus:150};},()=>{let s=all[Math.floor(Math.random()*all.length)];return {text:`探索「${s.line}」，任選一站完成 GPS 打卡。`,hint:'路線探索',test:n=>routes[s.line].includes(n),bonus:120};},()=>({text:'完成任意一個尚未打卡的車站。',hint:'自由探索',test:n=>true,bonus:80})][Math.floor(Math.random()*3)]();activeMission=m;$('mission').textContent=m.text;$('missionHint').textContent='任務獎勵：額外 '+m.bonus+' 分 · '+m.hint;};
+$('manualBtn').onclick=()=>{$('status').textContent='已開啟手動選站：選擇路線與車站後按 GPS 打卡；沒有座標的站點會提示尚未支援。';$('line').focus();};
+refresh();
+</script></body></html>
